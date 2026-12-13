@@ -125,45 +125,19 @@ def day(s, year=False):
     return f"{MONTHS[d.month - 1]} {d.day}" + (f", {d.year}" if year else "")
 
 
-def span(a, b):
-    if a == b:
-        return day(a)
-    if a[:7] == b[:7]:
-        return f"{day(a)} – {int(b[8:])}"
-    return f"{day(a)} – {day(b)}"
-
-
 def stats(days, total):
-    best, best_span, start = 0, None, None
-    for i, (d, n, _) in enumerate(days):
-        if not n:
-            start = None
-            continue
-        start = i if start is None else start
-        if i - start + 1 > best:
-            best, best_span = i - start + 1, (days[start][0], d)
-    end = len(days) - 1
-    if end >= 0 and days[end][1] == 0:       # today isn't over yet
-        end -= 1
-    first = end
-    while first >= 0 and days[first][1]:
-        first -= 1
-    current = end - first
     active = sum(1 for _, n, _ in days if n)
     top = max(days, key=lambda d: d[1], default=("", 0, 0))
     months = {}
     for d, n, _ in days:
         months[d[:7]] = months.get(d[:7], 0) + n
-    unit = lambda n: "day" if n == 1 else "days"
+    peak = max(months.items(), key=lambda m: m[1], default=("", 0))
+    month_name = lambda ym: f"{MONTHS[int(ym[5:7]) - 1]} {ym[:4]}"
     return {
         "items": [
-            ("current streak", str(current), unit(current),
-             span(days[first + 1][0], days[end][0]) if current else "no active streak"),
-            ("longest streak", str(best), unit(best), span(*best_span) if best else "none yet"),
             ("total", f"{total:,}", "", "contributions"),
-            ("active days", str(active), f"/ {len(days)}",
-             f"{round(100 * active / max(len(days), 1))}% of days"),
             ("best day", str(top[1]), "", day(top[0], year=True) if top[1] else "none yet"),
+            ("busiest month", f"{peak[1]:,}", "", month_name(peak[0]) if peak[1] else "none yet"),
             ("per active day", f"{total / max(active, 1):.1f}", "", "average"),
         ],
         "months": list(months.items())[-12:],
@@ -301,6 +275,8 @@ def whoami(st, logos, t0):
     else:
         out = [txt(lx + PANEL_W / 2, PANEL_Y + 200, "logos unavailable", "ph", anchor="middle")]
     col_w, y0 = (PANEL_W - 28) / 2, PANEL_Y + 48
+    rows = (len(st["items"]) + 1) // 2
+    y0 += (3 - rows) * 33                              # centre fewer rows in the 3-row space
     for i, (label, value, unit, sub) in enumerate(st["items"]):
         x, y = rx + 18 + (i % 2) * col_w, y0 + (i // 2) * 66
         unit_span = f'<tspan class="unit" dx="6">{esc(unit)}</tspan>' if unit else ""
@@ -360,7 +336,7 @@ def render(days, total, st, logos, theme):
     p2, k2 = prompt(280, "whoami", "type2", 2.35, 2.15)
     me, k3 = whoami(st, logos, 2.75)
     desc = (f"{PROMPT}: {total:,} contributions ({st['range']}). "
-            + ", ".join(f"{label} {value} {unit}".strip() for label, value, unit, _ in st["items"][:2])
+            + ", ".join(f"{label} {value} {sub}".strip() for label, value, _, sub in st["items"][1:3])
             + ". Stack: " + ", ".join(label for label, _ in logos) + ".")
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
@@ -406,7 +382,7 @@ def main():
         with open(os.path.join(OUT_DIR, f"terminal-{theme}.svg"), "w", encoding="utf-8") as f:
             f.write(render(days, total, st, logos, theme))
     print(f"ok: {total} contributions, {len(days)} days, {len(logos)} logos, "
-          f"current streak {st['items'][0][1]}, longest {st['items'][1][1]}")
+          f"best day {st['items'][1][1]}, busiest month {st['items'][2][1]}")
 
 
 if __name__ == "__main__":
